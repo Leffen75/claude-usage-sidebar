@@ -132,6 +132,12 @@ function byDay(records: SessionRecord[], now: number): (Summary & { label: strin
 
 type Point = { t: number; v: number }
 
+// The pane gives its width in cells of the app's code font; this is about one
+// cell's width in CSS pixels, enough to lay the chart out near its real size.
+const CELL_PX = 7.8
+// Wider than any pane, so the app caps the chart at the pane's full width.
+const FILL_PX = 4000
+
 /** One line of the limits chart. */
 type Series = { name: string; cls: 'weekly' | 'five'; unit: string; points: Point[] }
 
@@ -202,10 +208,16 @@ function spreadLabels(ys: number[], gap: number, lo: number, hi: number): number
  * SVG markup. The pane draws it as an image, so the colors switch with the
  * color scheme inside the markup rather than through the app's theme.
  * Colors: the validated categorical slots 1 (blue) and 2 (orange).
+ *
+ * `widthPx` is the pane's estimated width in CSS pixels: the drawing is laid
+ * out at that size, so its text stays near 11px. The markup then asks for far
+ * more width than any pane has, which the app caps at the pane's width, and
+ * the height follows the drawing's proportions, so the chart always fills the
+ * pane, scaled a little where the estimate is off.
  */
-function limitsChartSvg(series: Series[], now: number): string {
-  const W = 320
-  const H = 148
+function limitsChartSvg(series: Series[], now: number, widthPx = 320): string {
+  const W = Math.round(Math.min(900, Math.max(300, widthPx)))
+  const H = Math.round(Math.min(240, Math.max(150, W * 0.36)))
   const left = 30
   const right = 34 // room for the end labels
   const top = 24 // room for the legend
@@ -308,7 +320,7 @@ function limitsChartSvg(series: Series[], now: number): string {
     .join('')
 
   const style =
-    'text{font:10px system-ui,-apple-system,"Segoe UI",sans-serif}' +
+    'text{font:11px system-ui,-apple-system,"Segoe UI",sans-serif}' +
     '.ink1{fill:#191919;font-weight:600}.ink2{fill:#666666}' +
     '.grid{stroke:#e7e7e7;stroke-width:1}.base{stroke:#c2c2c2;stroke-width:1}' +
     '.line{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}' +
@@ -323,7 +335,7 @@ function limitsChartSvg(series: Series[], now: number): string {
     '.dot.weekly{fill:#338ced}.dot.five{fill:#e76624}}'
 
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${FILL_PX}" height="${Math.round((FILL_PX * H) / W)}">` +
     `<style>${style}</style>${legend}${grid}${ticks.join('')}${lines}${ends}${hits}</svg>`
   )
 }
@@ -540,6 +552,7 @@ export const register: Register = on => {
       },
     ]
     const hasLimitReadings = limitSeries.some(l => l.points.length > 0)
+    const bodyColumns = e.props.bodyColumns ?? e.viewport?.columns ?? 40
     const elements = $.ui.resolve(e)
     // The terminal draws no Svg, so it gets the text sparkline.
     const Svg = !isTerminal && 'Svg' in elements ? elements.Svg : undefined
@@ -629,7 +642,11 @@ export const register: Register = on => {
             {!hasLimitReadings ? (
               <Text dimColor>No limit readings in the last 7 days yet.</Text>
             ) : Svg ? (
-              <Svg source={limitsChartSvg(limitSeries, s.measuredAt)} alt={limitsAlt} isInteractive />
+              <Svg
+                source={limitsChartSvg(limitSeries, s.measuredAt, bodyColumns * CELL_PX)}
+                alt={limitsAlt}
+                isInteractive
+              />
             ) : (
               <Box flexDirection="column">
                 <Box mono flexDirection="column">

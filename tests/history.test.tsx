@@ -219,3 +219,23 @@ test('the next 5-hour window alerts again', async ($, on) => {
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   expect(shown).toEqual(['5-hour limit is at 85% · resets in 4h 0m'])
 })
+
+test('the limits chart is laid out at the pane width and asks to fill it', async ($, on) => {
+  engine(on)
+  memoryStore(on, { 'session:older-session': earlier })
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+
+  // 40 cells of about 7.8px: laid out 312 wide, at the 150px floor of height.
+  const narrow = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const small = String((await narrow.find({ type: 'Svg' }))?.props.source)
+  expect(small).toContain('viewBox="0 0 312 150"')
+  expect(small).toContain('width="4000" height="1923"')
+  await narrow.unmount()
+
+  // 80 cells: laid out 624 wide, its height following at 0.36 of that.
+  const wide = await $.ui.mount({ ...PANE, surface: 'desktop', props: { ...PANE.props, bodyColumns: 80 } })
+  const big = String((await wide.find({ type: 'Svg' }))?.props.source)
+  expect(big).toContain('viewBox="0 0 624 225"')
+  expect(big).toContain('width="4000" height="1442"')
+  await wide.unmount()
+})
