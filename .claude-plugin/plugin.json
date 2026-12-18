@@ -1,0 +1,1 @@
+{ "name": "usage-stats", "version": "0.1.0", "description": "A sidebar pane showing your Claude usage: plan limits, context window and session cost", "types": "./types/index.d.ts" }

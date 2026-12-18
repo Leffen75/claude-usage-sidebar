@@ -1,0 +1,5 @@
+{
+  "name": "usage-stats-local",
+  "owner": { "name": "Leffen75" },
+  "plugins": [{ "name": "usage-stats", "source": "./" }]
+}
