@@ -43,3 +43,7 @@ Answer `y` to add the marketplace, then choose the user scope. The pane opens in
 claude plugin validate .
 claude plugin test .
 ```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
