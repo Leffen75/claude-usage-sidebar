@@ -220,22 +220,25 @@ test('the next 5-hour window alerts again', async ($, on) => {
   expect(shown).toEqual(['5-hour limit is at 85% · resets in 4h 0m'])
 })
 
-test('the limits chart is laid out at the pane width and asks to fill it', async ($, on) => {
+test('the limits chart is sized to the pane, in its drawing and on the element', async ($, on) => {
   engine(on)
   memoryStore(on, { 'session:older-session': earlier })
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
 
-  // 40 cells of about 7.8px: laid out 312 wide, at the 150px floor of height.
+  // 40 cells of about 7.8px, less 8px spare: 304 wide, at the 150px floor of height.
   const narrow = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  const small = String((await narrow.find({ type: 'Svg' }))?.props.source)
-  expect(small).toContain('viewBox="0 0 312 150"')
-  expect(small).toContain('width="4000" height="1923"')
+  const small = await narrow.find({ type: 'Svg' })
+  expect(String(small?.props.source)).toContain('viewBox="0 0 304 150" width="304" height="150"')
+  // The element carries the size too, so its interactive frame is not left at 150px tall.
+  expect(small?.props.width).toBe(304)
+  expect(small?.props.height).toBe(150)
   await narrow.unmount()
 
-  // 80 cells: laid out 624 wide, its height following at 0.36 of that.
+  // 80 cells: 616 wide, its height following at 0.36 of that.
   const wide = await $.ui.mount({ ...PANE, surface: 'desktop', props: { ...PANE.props, bodyColumns: 80 } })
-  const big = String((await wide.find({ type: 'Svg' }))?.props.source)
-  expect(big).toContain('viewBox="0 0 624 225"')
-  expect(big).toContain('width="4000" height="1442"')
+  const big = await wide.find({ type: 'Svg' })
+  expect(String(big?.props.source)).toContain('viewBox="0 0 616 222" width="616" height="222"')
+  expect(big?.props.width).toBe(616)
+  expect(big?.props.height).toBe(222)
   await wide.unmount()
 })

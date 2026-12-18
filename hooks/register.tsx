@@ -133,10 +133,24 @@ function byDay(records: SessionRecord[], now: number): (Summary & { label: strin
 type Point = { t: number; v: number }
 
 // The pane gives its width in cells of the app's code font; this is about one
-// cell's width in CSS pixels, enough to lay the chart out near its real size.
+// cell's width in CSS pixels, enough to size the chart to the pane.
 const CELL_PX = 7.8
-// Wider than any pane, so the app caps the chart at the pane's full width.
-const FILL_PX = 4000
+// Kept free at the right, so a slightly high estimate never overflows the pane.
+const SPARE_PX = 8
+
+type ChartSize = { width: number; height: number }
+
+/**
+ * The chart's size in CSS pixels for a pane `columns` cells wide. Both are
+ * handed to the Svg element: in its interactive frame (for hover tooltips) a
+ * height left out falls back to the frame's default of 150px, which squeezed
+ * a wide chart down to fit.
+ */
+function chartSize(columns: number): ChartSize {
+  const width = Math.round(Math.min(900, Math.max(300, columns * CELL_PX - SPARE_PX)))
+  const height = Math.round(Math.min(240, Math.max(150, width * 0.36)))
+  return { width, height }
+}
 
 /** One line of the limits chart. */
 type Series = { name: string; cls: 'weekly' | 'five'; unit: string; points: Point[] }
@@ -209,15 +223,11 @@ function spreadLabels(ys: number[], gap: number, lo: number, hi: number): number
  * color scheme inside the markup rather than through the app's theme.
  * Colors: the validated categorical slots 1 (blue) and 2 (orange).
  *
- * `widthPx` is the pane's estimated width in CSS pixels: the drawing is laid
- * out at that size, so its text stays near 11px. The markup then asks for far
- * more width than any pane has, which the app caps at the pane's width, and
- * the height follows the drawing's proportions, so the chart always fills the
- * pane, scaled a little where the estimate is off.
+ * Laid out at `size`, the size it is drawn at, so its text stays 11px.
  */
-function limitsChartSvg(series: Series[], now: number, widthPx = 320): string {
-  const W = Math.round(Math.min(900, Math.max(300, widthPx)))
-  const H = Math.round(Math.min(240, Math.max(150, W * 0.36)))
+function limitsChartSvg(series: Series[], now: number, size: ChartSize): string {
+  const W = size.width
+  const H = size.height
   const left = 30
   const right = 34 // room for the end labels
   const top = 24 // room for the legend
@@ -335,7 +345,7 @@ function limitsChartSvg(series: Series[], now: number, widthPx = 320): string {
     '.dot.weekly{fill:#338ced}.dot.five{fill:#e76624}}'
 
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${FILL_PX}" height="${Math.round((FILL_PX * H) / W)}">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">` +
     `<style>${style}</style>${legend}${grid}${ticks.join('')}${lines}${ends}${hits}</svg>`
   )
 }
@@ -552,7 +562,7 @@ export const register: Register = on => {
       },
     ]
     const hasLimitReadings = limitSeries.some(l => l.points.length > 0)
-    const bodyColumns = e.props.bodyColumns ?? e.viewport?.columns ?? 40
+    const chart = chartSize(e.props.bodyColumns ?? e.viewport?.columns ?? 40)
     const elements = $.ui.resolve(e)
     // The terminal draws no Svg, so it gets the text sparkline.
     const Svg = !isTerminal && 'Svg' in elements ? elements.Svg : undefined
@@ -643,8 +653,10 @@ export const register: Register = on => {
               <Text dimColor>No limit readings in the last 7 days yet.</Text>
             ) : Svg ? (
               <Svg
-                source={limitsChartSvg(limitSeries, s.measuredAt, bodyColumns * CELL_PX)}
+                source={limitsChartSvg(limitSeries, s.measuredAt, chart)}
                 alt={limitsAlt}
+                width={chart.width}
+                height={chart.height}
                 isInteractive
               />
             ) : (
