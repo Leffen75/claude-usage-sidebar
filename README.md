@@ -1,6 +1,10 @@
 # Usage stats sidebar
 
-A Claude Code plugin that opens a **Usage** pane beside the chat. It shows:
+A Claude Code plugin that opens a **Usage** pane beside the chat.
+
+<img src="docs/usage-sidebar.png" alt="The Usage pane in the Claude desktop app, showing the 5-hour and weekly limits, the context window, this session's stats and the 7-day limits chart" width="420">
+
+It shows:
 
 - **Plan limits**: your 5-hour and weekly limits, with bars and reset times.
 - **Context window**: how full the current conversation is.
